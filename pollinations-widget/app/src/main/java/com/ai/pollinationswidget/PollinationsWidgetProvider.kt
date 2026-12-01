@@ -9,79 +9,52 @@ import android.content.Intent
 import android.widget.RemoteViews
 
 class PollinationsWidgetProvider : AppWidgetProvider() {
-
-    override fun onUpdate(
-        context: Context,
-        appWidgetManager: AppWidgetManager,
-        appWidgetIds: IntArray
-    ) {
-        appWidgetIds.forEach { widgetId ->
-            updateWidget(context, appWidgetManager, widgetId)
-        }
+    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
+        ids.forEach { updateWidget(context, manager, it) }
     }
 
     companion object {
         fun updateAll(context: Context, latestAnswer: String? = null) {
-            val preferences = context.getSharedPreferences(
-                MainActivity.PREFERENCES_NAME,
-                Context.MODE_PRIVATE
-            )
+            val prefs = context.getSharedPreferences(MainActivity.PREFERENCES_NAME, Context.MODE_PRIVATE)
             if (latestAnswer != null) {
-                preferences.edit().putString(MainActivity.KEY_LATEST_ANSWER, latestAnswer).apply()
+                prefs.edit().putString(MainActivity.KEY_LATEST_ANSWER, latestAnswer).apply()
             }
-
             val manager = AppWidgetManager.getInstance(context)
-            val component = ComponentName(context, PollinationsWidgetProvider::class.java)
-            val ids = manager.getAppWidgetIds(component)
-            if (ids.isNotEmpty()) {
-                PollinationsWidgetProvider().onUpdate(context, manager, ids)
-            }
+            val ids = manager.getAppWidgetIds(ComponentName(context, PollinationsWidgetProvider::class.java))
+            if (ids.isNotEmpty()) PollinationsWidgetProvider().onUpdate(context, manager, ids)
         }
 
-        private fun updateWidget(
-            context: Context,
-            manager: AppWidgetManager,
-            widgetId: Int
-        ) {
+        private fun updateWidget(context: Context, manager: AppWidgetManager, widgetId: Int) {
             val views = RemoteViews(context.packageName, R.layout.widget_pollinations)
-            val preferences = context.getSharedPreferences(
-                MainActivity.PREFERENCES_NAME,
-                Context.MODE_PRIVATE
+            val prefs = context.getSharedPreferences(MainActivity.PREFERENCES_NAME, Context.MODE_PRIVATE)
+            val latest = prefs.getString(MainActivity.KEY_LATEST_ANSWER, "").orEmpty()
+            val roleIndex = prefs.getInt(MainActivity.KEY_ROLE, 0).coerceIn(0, MainActivity.ROLE_NAMES.lastIndex)
+
+            views.setTextViewText(
+                R.id.widget_preview,
+                latest.takeIf { it.isNotBlank() }?.take(180) ?: "Твой AI-помощник всегда под рукой. Нажми «Открыть чат»."
             )
-            val latest = preferences.getString(
-                MainActivity.KEY_LATEST_ANSWER,
-                "Нажми «Чат», чтобы начать разговор"
-            ).orEmpty()
+            views.setTextViewText(R.id.widget_role, MainActivity.ROLE_NAMES[roleIndex])
 
-            views.setTextViewText(R.id.widget_preview, latest.take(180))
-
-            val chatIntent = Intent(context, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or
-                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                    Intent.FLAG_ACTIVITY_SINGLE_TOP
+            val chatIntent = Intent(context, WidgetChatActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
             }
-            val chatPendingIntent = PendingIntent.getActivity(
-                context,
-                widgetId * 2,
-                chatIntent,
+            val chatPending = PendingIntent.getActivity(
+                context, widgetId * 3, chatIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
-            views.setOnClickPendingIntent(R.id.widget_open, chatPendingIntent)
+            views.setOnClickPendingIntent(R.id.widget_open, chatPending)
+            views.setOnClickPendingIntent(R.id.widget_role_button, chatPending)
 
-            val voiceIntent = Intent(context, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or
-                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                    Intent.FLAG_ACTIVITY_SINGLE_TOP
+            val voiceIntent = Intent(context, WidgetChatActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
                 putExtra(MainActivity.EXTRA_START_VOICE, true)
             }
-            val voicePendingIntent = PendingIntent.getActivity(
-                context,
-                widgetId * 2 + 1,
-                voiceIntent,
+            val voicePending = PendingIntent.getActivity(
+                context, widgetId * 3 + 1, voiceIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
-            views.setOnClickPendingIntent(R.id.widget_mic, voicePendingIntent)
-
+            views.setOnClickPendingIntent(R.id.widget_mic, voicePending)
             manager.updateAppWidget(widgetId, views)
         }
     }
