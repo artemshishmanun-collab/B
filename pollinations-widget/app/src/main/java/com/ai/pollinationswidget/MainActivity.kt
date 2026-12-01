@@ -8,6 +8,7 @@ import android.os.Bundle
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
 import android.text.InputType
+import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.widget.Button
 import android.widget.EditText
@@ -135,7 +136,7 @@ class MainActivity : Activity() {
         } else {
             transcript.toString().trim()
         }
-        conversationScroll.post { conversationScroll.fullScroll(ScrollView.FOCUS_DOWN) }
+        conversationScroll.post { conversationScroll.fullScroll(View.FOCUS_DOWN) }
     }
 
     private fun sendMessage() {
