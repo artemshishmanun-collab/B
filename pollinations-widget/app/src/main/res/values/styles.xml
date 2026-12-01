@@ -2,11 +2,22 @@
 <resources>
     <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:fontFamily">sans</item>
-        <item name="android:colorAccent">#7779F7</item>
-        <item name="android:windowLightStatusBar">true</item>
-        <item name="android:navigationBarColor">#F4F5FA</item>
-        <item name="android:statusBarColor">#F4F5FA</item>
-        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:colorAccent">#9297F5</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:navigationBarColor">#101426</item>
+        <item name="android:statusBarColor">#101426</item>
+        <item name="android:windowLightNavigationBar">false</item>
         <item name="android:windowActionModeOverlay">true</item>
+    </style>
+
+    <style name="WidgetOverlayTheme" parent="android:style/Theme.Material.Light.Dialog.NoActionBar">
+        <item name="android:windowBackground">@drawable/overlay_background</item>
+        <item name="android:windowIsFloating">true</item>
+        <item name="android:windowMinWidthMajor">96%</item>
+        <item name="android:windowMinWidthMinor">96%</item>
+        <item name="android:windowDimAmount">0.28</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:colorAccent">#7779F7</item>
+        <item name="android:windowLightStatusBar">false</item>
     </style>
 </resources>
