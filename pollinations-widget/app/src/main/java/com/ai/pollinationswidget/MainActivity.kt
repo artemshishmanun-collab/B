@@ -21,13 +21,13 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
 
-class MainActivity : Activity() {
-
+open class MainActivity : Activity() {
     private lateinit var conversationView: TextView
     private lateinit var conversationScroll: ScrollView
     private lateinit var messageInput: EditText
     private lateinit var statusView: TextView
     private lateinit var sendButton: Button
+    private lateinit var roleButton: Button
 
     private var messages = JSONArray()
     private var latestAnswer = ""
@@ -41,31 +41,33 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_main)
+        setContentView(if (this is WidgetChatActivity) R.layout.widget_chat_overlay else R.layout.activity_main)
 
         conversationView = findViewById(R.id.text_conversation)
         conversationScroll = findViewById(R.id.scroll_conversation)
         messageInput = findViewById(R.id.edit_message)
         statusView = findViewById(R.id.text_status)
         sendButton = findViewById(R.id.button_send)
+        roleButton = findViewById(R.id.button_role)
 
-        findViewById<Button>(R.id.button_send).setOnClickListener { sendMessage() }
+        sendButton.setOnClickListener { sendMessage() }
         findViewById<Button>(R.id.button_mic).setOnClickListener { startSpeechInput() }
         findViewById<Button>(R.id.button_key).setOnClickListener { showApiKeyDialog() }
         findViewById<Button>(R.id.button_speak).setOnClickListener { speakLatestAnswer() }
         findViewById<Button>(R.id.button_clear).setOnClickListener { confirmClearHistory() }
+        roleButton.setOnClickListener { cycleRole() }
 
         messageInput.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_SEND) {
                 sendMessage()
                 true
-            } else {
-                false
-            }
+            } else false
         }
 
         loadHistory()
         renderConversation()
+        updateRoleLabel()
+        animateEntrance()
         initTextToSpeech()
 
         if (intent.getBooleanExtra(EXTRA_START_VOICE, false)) {
@@ -79,6 +81,15 @@ class MainActivity : Activity() {
         if (intent.getBooleanExtra(EXTRA_START_VOICE, false)) {
             window.decorView.post { startSpeechInput() }
         }
+    }
+
+    private fun animateEntrance() {
+        val root = findViewById<View>(R.id.chat_root) ?: return
+        root.alpha = 0f
+        root.translationY = 18f
+        root.animate().alpha(1f).translationY(0f)
+            .setDuration(240).setInterpolator(android.view.animation.DecelerateInterpolator())
+            .start()
     }
 
     private fun initTextToSpeech() {
@@ -98,7 +109,6 @@ class MainActivity : Activity() {
         } catch (_: Exception) {
             JSONArray()
         }
-
         for (index in messages.length() - 1 downTo 0) {
             val item = messages.optJSONObject(index) ?: continue
             if (item.optString("role") == "assistant") {
@@ -121,27 +131,24 @@ class MainActivity : Activity() {
             val item = messages.optJSONObject(index) ?: continue
             val role = item.optString("role")
             val content = item.optString("content")
-            if (role == "user") {
-                transcript.append("Ты: ").append(content)
-            } else if (role == "assistant") {
-                transcript.append("Pollinations: ").append(content)
-            } else {
-                continue
+            when (role) {
+                "user" -> transcript.append("●  Ты\n").append(content)
+                "assistant" -> transcript.append("✦  ").append(ROLE_NAMES[getRoleIndex()]).append("\n").append(content)
+                else -> continue
             }
             transcript.append("\n\n")
         }
-
         conversationView.text = if (transcript.isEmpty()) {
-            "Привет! Напиши сообщение или нажми «Микрофон», чтобы начать голосовой разговор."
-        } else {
-            transcript.toString().trim()
-        }
+            "Привет! Я Pollinations. Выбери роль и напиши, чем помочь."
+        } else transcript.toString().trim()
+
+        conversationView.alpha = 0.72f
+        conversationView.animate().alpha(1f).setDuration(180).start()
         conversationScroll.post { conversationScroll.fullScroll(View.FOCUS_DOWN) }
     }
 
     private fun sendMessage() {
         if (isSending) return
-
         val question = messageInput.text.toString().trim()
         if (question.isEmpty()) return
 
@@ -152,10 +159,13 @@ class MainActivity : Activity() {
         messageInput.setText("")
         isSending = true
         sendButton.isEnabled = false
-        statusView.text = "Pollinations отвечает..."
+        sendButton.text = "Отправляю…"
+        sendButton.animate().scaleX(0.97f).scaleY(0.97f).setDuration(100).withEndAction {
+            sendButton.animate().scaleX(1f).scaleY(1f).setDuration(120).start()
+        }.start()
+        statusView.text = "✦  Думаю над ответом…"
 
         val requestBody = buildRequestBody()
-
         Thread {
             var connection: HttpURLConnection? = null
             try {
@@ -166,17 +176,11 @@ class MainActivity : Activity() {
                     doOutput = true
                     setRequestProperty("Content-Type", "application/json; charset=utf-8")
                     setRequestProperty("Accept", "application/json")
-
                     val apiKey = preferences.getString(KEY_API_KEY, "").orEmpty().trim()
-                    if (apiKey.isNotEmpty()) {
-                        setRequestProperty("Authorization", "Bearer " + apiKey)
-                    }
+                    if (apiKey.isNotEmpty()) setRequestProperty("Authorization", "Bearer $apiKey")
                 }
 
-                connection.outputStream.use { output ->
-                    output.write(requestBody.toString().toByteArray(Charsets.UTF_8))
-                }
-
+                connection.outputStream.use { it.write(requestBody.toString().toByteArray(Charsets.UTF_8)) }
                 val statusCode = connection.responseCode
                 val responseText = if (statusCode in 200..299) {
                     connection.inputStream.bufferedReader().use { it.readText() }
@@ -186,31 +190,21 @@ class MainActivity : Activity() {
 
                 if (statusCode !in 200..299) {
                     val serverMessage = try {
-                        JSONObject(responseText).optJSONObject("error")
-                            ?.optString("message").orEmpty()
-                    } catch (_: Exception) {
-                        ""
-                    }
-                    val message = if (statusCode == 401 || statusCode == 403) {
-                        "Проверь API-ключ Pollinations: нажми «Ключ» и сохрани свой ключ."
-                    } else if (serverMessage.isNotBlank()) {
-                        "Ошибка API: " + serverMessage
-                    } else {
-                        "Сервер вернул HTTP " + statusCode
+                        JSONObject(responseText).optJSONObject("error")?.optString("message").orEmpty()
+                    } catch (_: Exception) { "" }
+                    val message = when (statusCode) {
+                        401, 403 -> "Pollinations требует авторизацию. Добавь свой API-ключ через кнопку «Ключ»."
+                        402 -> "На балансе Pollinations недостаточно средств или лимита."
+                        else -> if (serverMessage.isNotBlank()) "Ошибка API: $serverMessage" else "Сервер вернул HTTP $statusCode"
                     }
                     throw IllegalStateException(message)
                 }
 
                 val responseJson = JSONObject(responseText)
-                val content = responseJson
-                    .getJSONArray("choices")
-                    .getJSONObject(0)
-                    .getJSONObject("message")
-                    .opt("content")
+                val content = responseJson.getJSONArray("choices").getJSONObject(0)
+                    .getJSONObject("message").opt("content")
                 val answer = if (content is String) content else content?.toString().orEmpty()
-                if (answer.isBlank()) {
-                    throw IllegalStateException("Модель вернула пустой ответ. Попробуй ещё раз.")
-                }
+                if (answer.isBlank()) throw IllegalStateException("Модель вернула пустой ответ. Попробуй ещё раз.")
 
                 runOnUiThread {
                     messages.put(JSONObject().put("role", "assistant").put("content", answer))
@@ -218,9 +212,8 @@ class MainActivity : Activity() {
                     latestAnswer = answer
                     saveHistory()
                     renderConversation()
-                    statusView.text = "Готов к разговору"
-                    sendButton.isEnabled = true
-                    isSending = false
+                    statusView.text = "●  На связи"
+                    finishSending()
                     PollinationsWidgetProvider.updateAll(this, answer)
                     speakLatestAnswer()
                 }
@@ -228,8 +221,7 @@ class MainActivity : Activity() {
                 val errorMessage = error.message ?: "Не удалось подключиться к Pollinations."
                 runOnUiThread {
                     statusView.text = errorMessage
-                    sendButton.isEnabled = true
-                    isSending = false
+                    finishSending()
                     Toast.makeText(this, errorMessage, Toast.LENGTH_LONG).show()
                 }
             } finally {
@@ -238,33 +230,52 @@ class MainActivity : Activity() {
         }.start()
     }
 
+    private fun finishSending() {
+        isSending = false
+        sendButton.isEnabled = true
+        sendButton.text = "Отправить"
+    }
+
     private fun buildRequestBody(): JSONObject {
         val requestMessages = JSONArray()
-        requestMessages.put(
-            JSONObject()
-                .put("role", "system")
-                .put(
-                    "content",
-                    "Ты дружелюбный голосовой помощник. Отвечай понятно и естественно на языке пользователя. " +
-                        "Не утверждай, что слышишь пользователя, если он отправил только текст."
-                )
-        )
-
+        requestMessages.put(JSONObject().put("role", "system").put("content", rolePrompt()))
         val firstIndex = (messages.length() - 20).coerceAtLeast(0)
         for (index in firstIndex until messages.length()) {
             requestMessages.put(messages.getJSONObject(index))
         }
+        return JSONObject().put("model", MODEL_ID).put("messages", requestMessages)
+    }
 
-        return JSONObject()
-            .put("model", MODEL_ID)
-            .put("messages", requestMessages)
+    private fun rolePrompt(): String = when (getRoleIndex()) {
+        1 -> "Ты опытный помощник-программист. Объясняй код понятными шагами, помогай находить ошибки и предлагай безопасные практичные решения. Не выдумывай результаты запуска."
+        2 -> "Ты терпеливый учитель. Объясняй сложное простыми словами, используй короткие примеры и помогай человеку самому понять тему."
+        3 -> "Ты дружелюбный собеседник. Поддерживай естественный, уважительный разговор, задавай уместные уточняющие вопросы и не притворяйся человеком."
+        4 -> "Ты творческий помощник. Предлагай оригинальные идеи, сюжеты, названия и необычные подходы, сохраняя ясность."
+        else -> "Ты полезный универсальный AI-помощник. Отвечай понятно, доброжелательно и по делу на языке пользователя."
+    }
+
+    private fun getRoleIndex(): Int =
+        preferences.getInt(KEY_ROLE, 0).coerceIn(0, ROLE_NAMES.lastIndex)
+
+    private fun updateRoleLabel() {
+        roleButton.text = "Роль: " + ROLE_NAMES[getRoleIndex()] + "  ↻"
+    }
+
+    private fun cycleRole() {
+        val next = (getRoleIndex() + 1) % ROLE_NAMES.size
+        preferences.edit().putInt(KEY_ROLE, next).apply()
+        updateRoleLabel()
+        statusView.text = "Выбрана роль: " + ROLE_NAMES[next]
+        PollinationsWidgetProvider.updateAll(this)
+        roleButton.animate().rotationBy(12f).setDuration(100).withEndAction {
+            roleButton.animate().rotation(0f).setDuration(120).start()
+        }.start()
     }
 
     private fun trimHistory() {
         if (messages.length() <= 30) return
         val shortened = JSONArray()
-        val firstIndex = messages.length() - 24
-        for (index in firstIndex until messages.length()) {
+        for (index in messages.length() - 24 until messages.length()) {
             shortened.put(messages.getJSONObject(index))
         }
         messages = shortened
@@ -272,21 +283,20 @@ class MainActivity : Activity() {
 
     private fun showApiKeyDialog() {
         val keyInput = EditText(this).apply {
-            hint = "Вставь API-ключ Pollinations"
+            hint = "sk_…"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
             setText(preferences.getString(KEY_API_KEY, "").orEmpty())
             setSingleLine(true)
         }
-
         AlertDialog.Builder(this)
-            .setTitle("API-ключ Pollinations")
-            .setMessage("Ключ хранится только в закрытых настройках этого приложения на телефоне. Не отправляй его другим людям.")
+            .setTitle("Подключение Pollinations")
+            .setMessage("Текущий API требует авторизацию для генерации текста. Вставь свой ключ Pollinations. Он хранится только на этом устройстве. Не вставляй чужие ключи.")
             .setView(keyInput)
             .setPositiveButton("Сохранить") { _, _ ->
                 preferences.edit().putString(KEY_API_KEY, keyInput.text.toString().trim()).apply()
                 Toast.makeText(this, "Ключ сохранён на устройстве", Toast.LENGTH_SHORT).show()
             }
-            .setNeutralButton("Удалить ключ") { _, _ ->
+            .setNeutralButton("Удалить") { _, _ ->
                 preferences.edit().remove(KEY_API_KEY).apply()
                 Toast.makeText(this, "Ключ удалён", Toast.LENGTH_SHORT).show()
             }
@@ -296,22 +306,14 @@ class MainActivity : Activity() {
 
     private fun startSpeechInput() {
         val speechIntent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(
-                RecognizerIntent.EXTRA_LANGUAGE_MODEL,
-                RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
-            )
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ru-RU")
             putExtra(RecognizerIntent.EXTRA_PROMPT, "Говори, я слушаю")
         }
-
         try {
             startActivityForResult(speechIntent, REQUEST_SPEECH)
         } catch (_: ActivityNotFoundException) {
-            Toast.makeText(
-                this,
-                "На устройстве нет приложения для распознавания речи.",
-                Toast.LENGTH_LONG
-            ).show()
+            Toast.makeText(this, "На устройстве нет приложения для распознавания речи.", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -319,10 +321,7 @@ class MainActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == REQUEST_SPEECH && resultCode == RESULT_OK) {
-            val recognized = data
-                ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
-                ?.firstOrNull()
-                .orEmpty()
+            val recognized = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty()
             if (recognized.isNotBlank()) {
                 messageInput.setText(recognized)
                 sendMessage()
@@ -336,18 +335,9 @@ class MainActivity : Activity() {
             return
         }
         if (textToSpeechReady) {
-            textToSpeech?.speak(
-                latestAnswer,
-                TextToSpeech.QUEUE_FLUSH,
-                null,
-                "pollinations-answer"
-            )
+            textToSpeech?.speak(latestAnswer, TextToSpeech.QUEUE_FLUSH, null, "pollinations-answer")
         } else {
-            Toast.makeText(
-                this,
-                "Синтез речи ещё не готов. Проверь голосовые данные русского языка в настройках Android.",
-                Toast.LENGTH_LONG
-            ).show()
+            Toast.makeText(this, "Синтез речи ещё не готов. Проверь голосовые данные русского языка в настройках Android.", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -378,10 +368,15 @@ class MainActivity : Activity() {
         const val KEY_API_KEY = "pollinations_api_key"
         const val KEY_HISTORY = "chat_history"
         const val KEY_LATEST_ANSWER = "latest_answer"
+        const val KEY_ROLE = "chat_role"
         const val EXTRA_START_VOICE = "start_voice"
+
+        val ROLE_NAMES = arrayOf("Помощник", "Программист", "Учитель", "Собеседник", "Креативщик")
 
         private const val REQUEST_SPEECH = 7401
         private const val API_URL = "https://gen.pollinations.ai/v1/chat/completions"
         private const val MODEL_ID = "openai/gpt-5.4-nano"
     }
 }
+
+class WidgetChatActivity : MainActivity()
