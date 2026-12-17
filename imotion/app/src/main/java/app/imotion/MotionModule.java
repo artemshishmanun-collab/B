@@ -1,7 +1,6 @@
 package app.imotion;
 
 import android.util.Log;
-import androidx.annotation.NonNull;
 import io.github.libxposed.api.XposedModule;
 
 /**
@@ -12,7 +11,7 @@ public final class MotionModule extends XposedModule {
     private static final String TAG = "iMotion";
 
     @Override
-    public void onModuleLoaded(@NonNull ModuleLoadedParam param) {
+    public void onModuleLoaded(ModuleLoadedParam param) {
         log(Log.INFO, TAG, "iMotion module loaded in " + param.getProcessName());
         log(Log.INFO, TAG, "Framework: " + getFrameworkName()
                 + " / API " + getApiVersion());
