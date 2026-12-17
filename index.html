@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#050505">
+<title>НЕ ОБОРАЧИВАЙСЯ</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#030303;color:#eee;font-family:system-ui,Arial,sans-serif}
+body{display:grid;place-items:center;background:radial-gradient(ellipse at center,#171717 0,#050505 48%,#000 100%)}
+.noise{position:fixed;inset:-50%;pointer-events:none;opacity:.12;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.6'/%3E%3C/svg%3E");animation:grain .18s steps(2) infinite}
+@keyframes grain{0%{transform:translate(0,0)}25%{transform:translate(2%,-1%)}50%{transform:translate(-1%,2%)}75%{transform:translate(1%,1%)}100%{transform:translate(-2%,-1%)}}
+main{position:relative;z-index:2;text-align:center;width:min(92vw,620px);padding:28px}
+.tag{font:12px monospace;letter-spacing:.38em;color:#777;margin-bottom:28px}
+h1{font-size:clamp(28px,7vw,54px);letter-spacing:.08em;margin:0 0 14px;text-shadow:0 0 22px #8b0000}
+p{color:#999;line-height:1.6;margin:0 auto 30px;max-width:420px}
+button{border:1px solid #aaa;background:#090909;color:#fff;padding:16px 34px;border-radius:5px;font-size:16px;letter-spacing:.12em;cursor:pointer;box-shadow:0 0 22px #ffffff12;transition:.2s}
+button:active{transform:scale(.97)}button:hover{border-color:#f33;box-shadow:0 0 25px #c0000040}
+.hint{font:11px monospace;color:#555;margin-top:18px}
+#scare{position:fixed;inset:0;z-index:5;display:none;place-items:center;background:#000;overflow:hidden}
+#scare.show{display:grid;animation:flash .12s steps(2) 5}
+@keyframes flash{50%{background:#eee}}
+.face{position:relative;width:min(95vw,850px);height:min(90vh,850px);filter:drop-shadow(0 0 35px #a00000);animation:appear .18s steps(2),shake .11s infinite}
+@keyframes appear{from{transform:scale(.12) rotate(-8deg);opacity:0}to{transform:scale(1.08);opacity:1}}
+@keyframes shake{0%{translate:0 0}25%{translate:5px -3px}50%{translate:-4px 4px}75%{translate:3px 2px}100%{translate:-2px -3px}}
+.skull{position:absolute;inset:7% 8% 5%;border-radius:48% 48% 42% 42%;background:radial-gradient(ellipse at 50% 40%,#ddd 0,#777 24%,#242424 58%,#050505 78%);box-shadow:inset 0 0 70px #000}
+.eye{position:absolute;top:31%;width:25%;height:24%;background:#000;border-radius:50%;box-shadow:0 0 25px #e00, inset 0 0 25px #300}
+.eye.left{left:16%;transform:rotate(12deg)}.eye.right{right:16%;transform:rotate(-12deg)}
+.eye:after{content:"";position:absolute;inset:38% 42%;background:#eee;box-shadow:0 0 18px #fff}
+.mouth{position:absolute;left:18%;right:18%;bottom:12%;height:29%;background:#050000;border:5px solid #171010;border-radius:12% 12% 48% 48%;overflow:hidden;box-shadow:0 0 24px #a00}
+.teeth{position:absolute;inset:0;background:repeating-linear-gradient(90deg,#ddd 0 7%,#333 7% 9%,transparent 9% 12%);clip-path:polygon(0 0,100% 0,90% 25%,80% 15%,70% 28%,60% 15%,50% 30%,40% 15%,30% 28%,20% 15%,10% 28%)}
+.teeth.bottom{top:auto;bottom:0;transform:rotate(180deg)}
+.scan{position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(transparent 0 3px,#fff1 4px,transparent 5px);mix-blend-mode:screen}
+.caption{position:absolute;bottom:3%;left:0;right:0;text-align:center;color:#ddd;font:clamp(12px,3vw,22px) monospace;letter-spacing:.3em;text-shadow:0 0 12px red}
+#again{position:fixed;z-index:8;bottom:22px;left:50%;transform:translateX(-50%);display:none;background:#080808}
+#again.show{display:block}
+@media(prefers-reduced-motion:reduce){.noise,.face{animation:none}}
+</style>
+</head>
+<body>
+<div class="noise"></div>
+<main id="intro">
+ <div class="tag">SIGNAL LOST // 03:17 AM</div>
+ <h1>ТЫ ОДИН?</h1>
+ <p>Кажется, кто-то пытается связаться с тобой.<br>Нажми продолжить, чтобы проверить сигнал.</p>
+ <button id="start">ПРОДОЛЖИТЬ</button>
+ <div class="hint">ВНИМАНИЕ: ВНУТРИ ЕСТЬ ВНЕЗАПНЫЙ ЭФФЕКТ</div>
+</main>
+<section id="scare" aria-hidden="true">
+ <div class="face"><div class="skull"><i class="eye left"></i><i class="eye right"></i><div class="mouth"><div class="teeth"></div><div class="teeth bottom"></div></div></div><div class="scan"></div></div>
+ <div class="caption">Я ВИЖУ ТЕБЯ</div>
+</section>
+<button id="again">ЕЩЁ РАЗ</button>
+<script>
+const start=document.getElementById('start'),intro=document.getElementById('intro'),scare=document.getElementById('scare'),again=document.getElementById('again');
+let audio;
+function sound(){
+ try{
+  audio=new (window.AudioContext||window.webkitAudioContext)();
+  const master=audio.createGain();master.gain.value=.22;master.connect(audio.destination);
+  const osc=audio.createOscillator(),gain=audio.createGain();
+  osc.type='sawtooth';osc.frequency.setValueAtTime(95,audio.currentTime);osc.frequency.exponentialRampToValueAtTime(720,audio.currentTime+.18);osc.frequency.exponentialRampToValueAtTime(130,audio.currentTime+1.1);
+  gain.gain.setValueAtTime(.001,audio.currentTime);gain.gain.linearRampToValueAtTime(.65,audio.currentTime+.08);gain.gain.exponentialRampToValueAtTime(.001,audio.currentTime+1.25);
+  osc.connect(gain);gain.connect(master);osc.start();osc.stop(audio.currentTime+1.3);
+ }catch(e){}
+}
+function run(){
+ intro.style.display='none';again.classList.remove('show');
+ const delay=1800+Math.random()*1700;
+ setTimeout(()=>{scare.classList.add('show');scare.setAttribute('aria-hidden','false');sound();again.classList.add('show')},delay);
+}
+start.addEventListener('click',run);
+again.addEventListener('click',()=>{scare.classList.remove('show');scare.setAttribute('aria-hidden','true');intro.style.display='block';again.classList.remove('show')});
+</script>
+</body></html>
