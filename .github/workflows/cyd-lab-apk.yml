@@ -23,8 +23,8 @@ jobs:
         run: |
           curl -fL --retry 3 https://github.com/espressif/esp-emulator/releases/download/v1.6.0/esp-emu-1.6.0-wasm.tar.gz -o /tmp/esp-emu-wasm.tar.gz
           mkdir -p cyd-lab/app/src/main/assets/espemu
-          tar -tzf /tmp/esp-emu-wasm.tar.gz | head -40
-          tar -xzf /tmp/esp-emu-wasm.tar.gz -C cyd-lab/app/src/main/assets/espemu
+          tar -tzf /tmp/esp-emu-wasm.tar.gz | sed -n '1,40p'
+          tar -xzf /tmp/esp-emu-wasm.tar.gz --strip-components=1 -C cyd-lab/app/src/main/assets/espemu
           test -s cyd-lab/app/src/main/assets/espemu/www/index.html
           test -s cyd-lab/app/src/main/assets/espemu/www/pkg/esp_emu_bg.wasm
       - uses: gradle/actions/setup-gradle@v4
