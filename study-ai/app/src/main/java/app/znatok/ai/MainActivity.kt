@@ -120,7 +120,7 @@ class MainActivity : ComponentActivity() {
         if (!api.init(filesDir.absolutePath, "rus+eng")) return@withContext "Не удалось запустить распознавание текста."
         api.setImage(bitmap)
         val text = api.getUTF8Text().orEmpty()
-        api.end()
+        api.recycle()
         text.trim()
     }
 
