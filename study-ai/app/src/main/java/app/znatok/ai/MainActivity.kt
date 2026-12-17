@@ -17,6 +17,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -118,7 +119,7 @@ class MainActivity : ComponentActivity() {
         val api = TessBaseAPI()
         if (!api.init(filesDir.absolutePath, "rus+eng")) return@withContext "Не удалось запустить распознавание текста."
         api.setImage(bitmap)
-        val text = api.utF8Text.orEmpty()
+        val text = api.getUTF8Text().orEmpty()
         api.end()
         text.trim()
     }
@@ -139,6 +140,7 @@ private fun ZnatokScreen(
     readImage: suspend (Bitmap) -> String
 ) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     var subject by remember { mutableStateOf("Авто") }
     var input by remember { mutableStateOf("") }
     var answer by remember { mutableStateOf("Привет! Я Знаток AI. Сфотографируй задание или напиши его сюда.") }
@@ -153,7 +155,7 @@ private fun ZnatokScreen(
             busy = true; status = "Распознаю текст…"
             try {
                 val bitmap = withContext(Dispatchers.IO) {
-                    ZnatokAppContext.current?.contentResolver?.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
+                    context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
                 }
                 if (bitmap != null) {
                     val text = readImage(bitmap)
@@ -260,6 +262,3 @@ private fun ZnatokScreen(
     }
 }
 
-private object ZnatokAppContext {
-    var current: MainActivity? = null
-}
