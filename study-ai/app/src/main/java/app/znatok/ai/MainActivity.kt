@@ -99,7 +99,7 @@ class MainActivity : ComponentActivity() {
             engine = e
             conversation = e.createConversation()
         }
-        conversation!!.sendMessage(prompt).text
+        conversation!!.sendMessage(prompt).toString()
     }
 
     private suspend fun recognize(bitmap: Bitmap): String = withContext(Dispatchers.IO) {
