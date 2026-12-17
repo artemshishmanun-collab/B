@@ -4,7 +4,7 @@ plugins {
 
 android {
     namespace = "app.imotion"
-    compileSdk = 37
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "app.imotion"
