@@ -52,13 +52,13 @@ class MainActivity : ComponentActivity() {
         ) }
     }
 
-    private fun modelFile() = File(filesDir, "models/gemma3-1b-it-int4.litertlm")
+    private fun modelFile() = File(filesDir, "models/qwen3-0.6b-int4.litertlm")
 
     private suspend fun downloadModel(progress: (Int) -> Unit) = withContext(Dispatchers.IO) {
         val dir = File(filesDir, "models").apply { mkdirs() }
         val target = modelFile()
         val part = File(dir, "model.download")
-        val url = URL("https://huggingface.co/litert-community/Gemma3-1B-IT/resolve/main/gemma3-1b-it-int4.litertlm")
+        val url = URL("https://huggingface.co/litert-community/Qwen3-0.6B/resolve/e6bb3e4a1eb3f663153f0c1c12b735d64be657a7/Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm")
         val connection = (url.openConnection() as HttpURLConnection).apply {
             connectTimeout = 30000
             readTimeout = 60000
@@ -68,7 +68,7 @@ class MainActivity : ComponentActivity() {
         try {
             connection.connect()
             if (connection.responseCode !in 200..299) {
-                throw IllegalStateException("Сервер модели вернул HTTP ${connection.responseCode}. Для Gemma нужно принять условия лицензии на Hugging Face.")
+                throw IllegalStateException("Сервер модели вернул HTTP ${connection.responseCode}. Проверь доступность файла модели.")
             }
             val total = connection.contentLengthLong
             connection.inputStream.use { input ->
@@ -196,7 +196,7 @@ private fun ZnatokScreen(
                     Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(24.dp)) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text("Локальный интеллект", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                            Text(if (hasModel) "Модель установлена на телефоне. Можно работать без интернета." else "Для первого запуска скачай языковую модель (~584 МБ). После загрузки ответы будут работать офлайн.", color = Muted, fontSize = 13.sp)
+                            Text(if (hasModel) "Модель установлена на телефоне. Можно работать без интернета." else "Для первого запуска скачай языковую модель (~328 МБ). После загрузки ответы будут работать офлайн.", color = Muted, fontSize = 13.sp)
                             if (!hasModel) {
                                 Button(onClick = {
                                     scope.launch {
@@ -207,9 +207,9 @@ private fun ZnatokScreen(
                                     }
                                 }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(if (busy) "Загрузка $progress%" else "Скачать модель") }
                                 if (busy) LinearProgressIndicator(progress = { progress / 100f }, modifier = Modifier.fillMaxWidth())
-                                Text("Модель Gemma распространяется по собственной лицензии Google. Перед загрузкой нужно принять её условия на Hugging Face.", color = Muted, fontSize = 11.sp)
+                                Text("Qwen3-0.6B • INT4 • около 328 МБ • Apache 2.0. Загрузка нужна только один раз.", color = Muted, fontSize = 11.sp)
                             } else {
-                                Text("Gemma 3 1B • INT4 • локально", color = Accent, fontWeight = FontWeight.SemiBold)
+                                Text("Qwen3 0.6B • INT4 • локально", color = Accent, fontWeight = FontWeight.SemiBold)
                                 TextButton(onClick = { showSettings = false }) { Text("Перейти к заданиям") }
                             }
                         }
