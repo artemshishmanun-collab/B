@@ -1,46 +1,42 @@
 name: Build CYD Lab APK
-
 on:
   push:
     branches: [ main ]
-    paths:
-      - "cyd-lab/**"
-      - ".github/workflows/cyd-lab-apk.yml"
+    paths: [ "cyd-lab/**", ".github/workflows/cyd-lab-apk.yml" ]
   workflow_dispatch:
-
 permissions:
   contents: read
-
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-      - name: Set up Java
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
-      - name: Install Android SDK packages
-        run: sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+      - run: sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+      - name: Download bundled offline ESP emulator
+        run: |
+          curl -fL --retry 3 https://github.com/espressif/esp-emulator/releases/download/v1.6.0/esp-emu-1.6.0-wasm.tar.gz -o /tmp/esp-emu-wasm.tar.gz
+          mkdir -p cyd-lab/app/src/main/assets/espemu
+          tar -tzf /tmp/esp-emu-wasm.tar.gz | head -40
+          tar -xzf /tmp/esp-emu-wasm.tar.gz -C cyd-lab/app/src/main/assets/espemu
+          test -s cyd-lab/app/src/main/assets/espemu/www/index.html
+          test -s cyd-lab/app/src/main/assets/espemu/www/pkg/esp_emu_bg.wasm
+      - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-      - name: Build debug APK
+      - name: Build APK
         working-directory: cyd-lab
         run: gradle --no-daemon assembleDebug
-      - name: Verify APK exists
-        run: test -s cyd-lab/app/build/outputs/apk/debug/app-debug.apk
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+      - run: test -s cyd-lab/app/build/outputs/apk/debug/app-debug.apk
+      - uses: actions/upload-artifact@v4
         with:
-          name: cyd-lab-debug-apk
+          name: cyd-lab-offline-debug-apk
           path: cyd-lab/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
